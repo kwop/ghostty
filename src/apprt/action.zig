@@ -325,6 +325,9 @@ pub const Action = union(Key) {
     /// The readonly state of the surface has changed.
     readonly: Readonly,
 
+    /// Toggle the pin state of the quick terminal.
+    toggle_quick_terminal_pin,
+
     /// Sync with: ghostty_action_tag_e
     pub const Key = enum(c_int) {
         quit,
@@ -389,6 +392,7 @@ pub const Action = union(Key) {
         search_total,
         search_selected,
         readonly,
+        toggle_quick_terminal_pin,
     };
 
     /// Sync with: ghostty_action_u

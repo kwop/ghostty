@@ -746,6 +746,17 @@ pub const Action = union(enum) {
     /// configuration file to customize its behavior.
     toggle_quick_terminal,
 
+    /// Toggle the pin state of the quick terminal.
+    ///
+    /// When pinned, the quick terminal will not auto-hide when it loses focus.
+    /// The pin is automatically removed when the quick terminal is hidden
+    /// (via `toggle_quick_terminal`).
+    ///
+    /// This action has no effect if the quick terminal is not currently visible.
+    ///
+    /// Only implemented on macOS.
+    toggle_quick_terminal_pin,
+
     /// Show or hide all windows. If all windows become shown, we also ensure
     /// Ghostty becomes focused. When hiding all windows, focus is yielded
     /// to the next application as determined by the OS.
@@ -1193,6 +1204,7 @@ pub const Action = union(enum) {
             .close_all_windows,
             .quit,
             .toggle_quick_terminal,
+            .toggle_quick_terminal_pin,
             .toggle_visibility,
             .check_for_updates,
             .show_gtk_inspector,

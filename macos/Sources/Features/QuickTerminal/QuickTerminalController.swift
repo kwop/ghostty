@@ -13,6 +13,9 @@ class QuickTerminalController: BaseTerminalController {
     /// The current state of the quick terminal
     private(set) var visible: Bool = false
 
+    /// Whether the quick terminal is pinned (won't auto-hide on focus loss)
+    private(set) var isPinned: Bool = false
+
     /// The previously running application when the terminal is shown. This is NEVER Ghostty.
     /// If this is set then when the quick terminal is animated out then we will restore this
     /// application to the front.
@@ -137,10 +140,9 @@ class QuickTerminalController: BaseTerminalController {
         }
         
         // Setup our content
-        window.contentView = NSHostingView(rootView: TerminalView(
-            ghostty: self.ghostty,
-            viewModel: self,
-            delegate: self
+        window.contentView = NSHostingView(rootView: QuickTerminalContentView(
+            controller: self,
+            ghostty: self.ghostty
         ))
         
         // Clear out our frame at this point, the fixup from above is complete.
@@ -189,7 +191,7 @@ class QuickTerminalController: BaseTerminalController {
         // when we lose focus.
         hiddenDock?.restore()
 
-        if derivedConfig.quickTerminalAutoHide {
+        if derivedConfig.quickTerminalAutoHide && !isPinned {
             switch derivedConfig.quickTerminalSpaceBehavior {
             case .remain:
                 // If we lose focus on the active space, then we can animate out
@@ -323,6 +325,16 @@ class QuickTerminalController: BaseTerminalController {
         }
     }
 
+    func togglePin() {
+        // Only allow pinning when visible
+        guard visible else { return }
+        isPinned.toggle()
+        NotificationCenter.default.post(
+            name: .quickTerminalDidChangePin,
+            object: self
+        )
+    }
+
     func animateIn() {
         guard let window = self.window else { return }
 
@@ -389,6 +401,7 @@ class QuickTerminalController: BaseTerminalController {
         // Set our visibility state
         guard visible else { return }
         visible = false
+        isPinned = false  // Auto-unpin when hiding
 
         // Notify the change
         NotificationCenter.default.post(
@@ -772,7 +785,47 @@ class QuickTerminalController: BaseTerminalController {
     }
 }
 
+/// SwiftUI wrapper view for quick terminal content with pin indicator overlay
+private struct QuickTerminalContentView: View {
+    let controller: QuickTerminalController
+    let ghostty: Ghostty.App
+
+    @State private var isPinned: Bool = false
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            TerminalView(
+                ghostty: ghostty,
+                viewModel: controller,
+                delegate: controller
+            )
+
+            if isPinned {
+                Image(systemName: "pin.fill")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .padding(6)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 6))
+                    .padding(8)
+                    .transition(.opacity.combined(with: .scale))
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .quickTerminalDidChangePin)) { notification in
+            guard let ctrl = notification.object as? QuickTerminalController,
+                  ctrl === controller else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                isPinned = ctrl.isPinned
+            }
+        }
+        .onAppear {
+            isPinned = controller.isPinned
+        }
+    }
+}
+
 extension Notification.Name {
     /// The quick terminal did become hidden or visible.
     static let quickTerminalDidChangeVisibility = Notification.Name("QuickTerminalDidChangeVisibility")
+    /// The quick terminal pin state changed.
+    static let quickTerminalDidChangePin = Notification.Name("QuickTerminalDidChangePin")
 }
